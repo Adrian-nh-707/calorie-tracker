@@ -1,3 +1,4 @@
+
 package com.group19.calorietrack.config;
 
 import org.springframework.context.annotation.Bean;
@@ -25,6 +26,14 @@ public class SecurityConfig {
                 .requestMatchers("/dashboard/**").hasRole("USER")
                 .requestMatchers("/trainer/**").hasRole("TRAINER")
                 .requestMatchers("/admin/**").hasRole("ADMIN")
+
+                .requestMatchers(
+                    "/meals",
+                    "/meals/**",
+                    "/foodsearch",
+                    "/food/**",
+                    "/api/fatsecret/**"
+                ).hasRole("USER")
 
                 .requestMatchers("/inbox/**", "/messages/**")
                 .hasAnyRole("USER", "TRAINER")
