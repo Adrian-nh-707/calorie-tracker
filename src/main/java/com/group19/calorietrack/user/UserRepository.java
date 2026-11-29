@@ -18,6 +18,8 @@ public interface UserRepository extends JpaRepository<AppUser, Long> {
 
     List<AppUser> findByRole(UserRole role);
 
+    List<AppUser> findByRoleAndEnabled(UserRole role, boolean enabled);
+
     List<AppUser> findByAssignedTrainer_IdAndRole(Long trainerId, UserRole role);
 
     long countByAssignedTrainer_IdAndRole(Long trainerId, UserRole role);

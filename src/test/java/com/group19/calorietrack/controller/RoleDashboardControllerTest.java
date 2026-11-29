@@ -24,6 +24,8 @@ import com.group19.calorietrack.user.AppUser;
 import com.group19.calorietrack.user.UserRepository;
 import com.group19.calorietrack.user.UserRole;
 import com.group19.calorietrack.services.AdminAccountManagementService;
+import java.util.List;
+import org.springframework.ui.Model;
 
 class RoleDashboardControllerTest {
 
@@ -162,5 +164,51 @@ class RoleDashboardControllerTest {
 
         verify(recommendationRepository, never())
                 .save(any(TrainerGoalRecommendation.class));
+    }
+
+    @Test
+    void testCannotAssignUserToInactiveTrainer() {
+
+        when(trainer.isEnabled()).thenReturn(false);
+        when(userRepository.findById(10L))
+                .thenReturn(Optional.of(trainer));
+
+        RedirectAttributesModelMap redirectAttributes =
+                new RedirectAttributesModelMap();
+
+        String result = controller.assignTrainer(
+                USER_ID,
+                10L,
+                redirectAttributes
+        );
+
+        assertEquals("redirect:/admin/dashboard", result);
+
+        assertEquals(
+                "Cannot assign users to an inactive trainer.",
+                redirectAttributes.getFlashAttributes().get("errorMessage")
+        );
+
+        verify(userRepository, never()).save(user);
+    }
+
+    @Test
+    void testAdminDashboardLoadsOnlyActiveTrainers() {
+
+        Model model = mock(Model.class);
+
+        when(userRepository.findByRoleAndEnabled(
+                UserRole.TRAINER, true))
+                .thenReturn(List.of(trainer));
+
+        controller.adminDashboard(model);
+
+        verify(userRepository).findByRoleAndEnabled(
+                UserRole.TRAINER, true
+        );
+
+        verify(model).addAttribute(
+                "trainers", List.of(trainer)
+        );
     }
 }

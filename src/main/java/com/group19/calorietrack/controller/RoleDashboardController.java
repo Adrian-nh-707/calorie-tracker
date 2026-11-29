@@ -55,6 +55,7 @@ public class RoleDashboardController {
 
         long totalUsers = userRepository.countByRole(UserRole.USER);
         long totalTrainers = userRepository.countByRole(UserRole.TRAINER);
+        long activeTrainers = userRepository.countByRoleAndEnabled(UserRole.TRAINER, true);
         long unassignedUsers = userRepository.countByRoleAndAssignedTrainerIsNull(UserRole.USER);
         long assignedUserCount = totalUsers - unassignedUsers;
 
@@ -63,7 +64,7 @@ public class RoleDashboardController {
         long totalAccounts = userRepository.count();
 
         List<AppUser> users = userRepository.findAll();
-        List<AppUser> trainers = userRepository.findByRole(UserRole.TRAINER);
+        List<AppUser> trainers = userRepository.findByRoleAndEnabled(UserRole.TRAINER, true);
         Map<Long, Long> trainerWorkloads = new HashMap<>();
 
         for (AppUser trainer : trainers) {
@@ -76,9 +77,9 @@ public class RoleDashboardController {
                 trainerWorkloads.put(trainer.getId(), assignedCount);
         }
 
-        double averageUsersPerTrainer = totalTrainers > 0
-                ? (double) assignedUserCount / totalTrainers
-                : 0.0;
+        double averageUsersPerTrainer = activeTrainers > 0
+            ? (double) assignedUserCount / activeTrainers
+            : 0.0;
 
         model.addAttribute("totalUsers", totalUsers);
         model.addAttribute("totalTrainers", totalTrainers);
@@ -126,6 +127,12 @@ public class RoleDashboardController {
 
         if (trainer.getRole() != UserRole.TRAINER) {
             redirectAttributes.addFlashAttribute("errorMessage", "Please select a valid trainer account.");
+            return "redirect:/admin/dashboard";
+        }
+
+        if (!trainer.isEnabled()) {
+            redirectAttributes.addFlashAttribute(
+                    "errorMessage", "Cannot assign users to an inactive trainer.");
             return "redirect:/admin/dashboard";
         }
 
