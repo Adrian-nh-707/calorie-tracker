@@ -218,14 +218,14 @@
             </div>
 
             <p class="section-description">
-                Suggested foods based on your remaining calories and protein.
+                Suggested recipes from FatSecret based on your remaining calories and protein.
             </p>
 
             <div class="empty-state"
-                 th:if="${#lists.isEmpty(recommendations)}">
+                th:if="${#lists.isEmpty(recommendations)}">
 
                 <p th:if="${caloriesRemaining > 0}">
-                    No sample foods fit your remaining calorie budget.
+                    No FatSecret recipes currently fit your remaining calorie budget.
                 </p>
 
                 <p th:unless="${caloriesRemaining > 0}">
@@ -236,19 +236,25 @@
             </div>
 
             <div class="recommendation-grid"
-                 th:unless="${#lists.isEmpty(recommendations)}">
+                th:unless="${#lists.isEmpty(recommendations)}">
 
                 <article class="recommendation-card"
-                         th:each="recommendation : ${recommendations}">
+                        th:each="recommendation : ${recommendations}">
+
+                    <img class="recommendation-image"
+                        th:if="${recommendation.food.imageUrl != null}"
+                        th:src="${recommendation.food.imageUrl}"
+                        th:alt="${recommendation.food.name}"
+                        loading="lazy">
 
                     <div class="recommendation-header">
 
                         <h3 th:text="${recommendation.food.name}">
-                            Chicken Rice Bowl
+                            Recipe Name
                         </h3>
 
                         <span class="match-score"
-                              th:text="|${recommendation.matchScore}% match|">
+                            th:text="|${recommendation.matchScore}% match|">
                             95% match
                         </span>
 
@@ -273,7 +279,7 @@
                     </div>
 
                     <p class="recommendation-reason"
-                       th:text="${recommendation.reason}">
+                    th:text="${recommendation.reason}">
                         Fits your nutrition goals.
                     </p>
 
@@ -282,8 +288,8 @@
             </div>
 
             <p class="helper-text">
-                Match scores reflect calorie and protein suitability
-                using the current sample food catalog.
+                Match scores reflect how well each FatSecret recipe fits
+                your remaining calorie and protein goals.
             </p>
 
         </section>

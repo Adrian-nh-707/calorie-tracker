@@ -1,79 +1,222 @@
-
 package com.group19.calorietrack.services;
 
-import org.springframework.stereotype.Service;
-import java.util.List;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
 
 @Service
 public class FoodRecommendationService {
 
-    // Temporary food data until database integration
-    public record Food(String name, int calories, int protein) {}
+    private static final Logger logger =
+            LoggerFactory.getLogger(FoodRecommendationService.class);
 
-    public record Recommendation(Food food, int matchScore, String reason) {}
+    private final FatSecretService fatSecretService;
 
-    private final List<Food> foods = List.of(
-        new Food("Chicken Rice Bowl", 600, 42),
-        new Food("Turkey Sandwich", 450, 30),
-        new Food("Greek Yogurt", 180, 20),
-        new Food("Oatmeal", 300, 12),
-        new Food("Pizza", 620, 18),
-        new Food("Salmon with Rice", 550, 40),
-        new Food("Protein Shake", 250, 30),
-        new Food("Chicken Salad", 350, 35)
-    );
-
-    // Get the top 5 foods based on remaining calories and protein
-    public List<Food> getRecommendations(int remainingCalories,
-                                         int remainingProtein) {
-
-        List<Food> recommendations = new ArrayList<>();
-
-        if (remainingCalories <= 0) {
-            return recommendations;
-        }
-
-        // Find foods that fit the calorie limit
-        for (Food food : foods) {
-            if (food.calories() > 0 && food.calories() <= remainingCalories) {
-                recommendations.add(food);
-            }
-        }
-
-        // Sort foods by their recommendation scores
-        recommendations.sort((food1, food2) -> {
-            double score1 = calculateScore(food1, remainingCalories,
-                                           remainingProtein);
-            double score2 = calculateScore(food2, remainingCalories,
-                                           remainingProtein);
-
-            return Double.compare(score2, score1);
-        });
-
-        // Return at most 5 recommendations
-        return recommendations.stream()
-                .limit(5)
-                .toList();
+    public FoodRecommendationService(FatSecretService fatSecretService) {
+        this.fatSecretService = fatSecretService;
     }
 
-    // Add match scores and explanations to the recommended foods
-    public List<Recommendation> getRecommendationDetails(int remainingCalories,int remainingProtein) {
+    public record Food(
+            String name,
+            int calories,
+            int protein,
+            String recipeId,
+            String imageUrl) {
+
+        // Preserve compatibility with existing three-argument constructors.
+        public Food(String name, int calories, int protein) {
+            this(name, calories, protein, null, null);
+        }
+    }
+
+    public record Recommendation(
+            Food food,
+            int matchScore,
+            String reason) {}
+
+    // Retrieve recipes from FatSecret and rank them by nutritional suitability.
+    public List<Food> getRecommendations(
+            int remainingCalories,
+            int remainingProtein) {
+
+        if (remainingCalories <= 0) {
+            return List.of();
+        }
+
+        try {
+            Map<?, ?> response = fatSecretService.searchRecipes(
+                    "high protein",
+                    0
+            );
+
+            List<Food> foods = extractFoods(response);
+
+            return foods.stream()
+                    .filter(food ->
+                            food.calories() > 0
+                            && food.calories() <= remainingCalories)
+                    .sorted((food1, food2) ->
+                            Double.compare(
+                                    calculateScore(
+                                            food2,
+                                            remainingCalories,
+                                            remainingProtein),
+                                    calculateScore(
+                                            food1,
+                                            remainingCalories,
+                                            remainingProtein)))
+                    .limit(5)
+                    .toList();
+
+        } catch (Exception e) {
+            logger.warn("Unable to retrieve FatSecret recommendations.", e);
+            return List.of();
+        }
+    }
+
+    // Convert FatSecret recipe data into Food objects.
+    private List<Food> extractFoods(Map<?, ?> response) {
+
+        List<Food> foods = new ArrayList<>();
+
+        if (response == null) {
+            return foods;
+        }
+
+        Object recipesObject = response.get("recipes");
+
+        if (!(recipesObject instanceof Map<?, ?> recipes)) {
+            return foods;
+        }
+
+        Object recipeObject = recipes.get("recipe");
+
+        List<?> recipesList;
+
+        if (recipeObject instanceof List<?> list) {
+            recipesList = list;
+        } else if (recipeObject instanceof Map<?, ?> recipe) {
+            recipesList = List.of(recipe);
+        } else {
+            return foods;
+        }
+
+        for (Object item : recipesList) {
+
+            if (!(item instanceof Map<?, ?> recipe)) {
+                continue;
+            }
+
+            Object nutritionObject = recipe.get("recipe_nutrition");
+
+            if (!(nutritionObject instanceof Map<?, ?> nutrition)) {
+                continue;
+            }
+
+            String name = stringValue(recipe.get("recipe_name"));
+            String id = stringValue(recipe.get("recipe_id"));
+            String imageUrl = stringValue(recipe.get("recipe_image"));
+
+            Integer calories = integerValue(nutrition.get("calories"));
+            Integer protein = integerValue(nutrition.get("protein"));
+
+            if (name == null || id == null || imageUrl == null
+                    || calories == null || protein == null
+                    || calories <= 0 || protein < 0
+                    || !isValidImageUrl(imageUrl)) {
+                continue;
+            }
+
+            foods.add(new Food(
+                    name,
+                    calories,
+                    protein,
+                    id,
+                    imageUrl
+            ));
+        }
+
+        return foods;
+    }
+
+    private String stringValue(Object value) {
+        if (value == null) {
+            return null;
+        }
+
+        String result = value.toString().trim();
+
+        return result.isEmpty() ? null : result;
+    }
+
+    private Integer integerValue(Object value) {
+        if (value == null) {
+            return null;
+        }
+
+        try {
+            double number = Double.parseDouble(value.toString());
+
+            if (!Double.isFinite(number) || number < 0) {
+                return null;
+            }
+
+            return (int) Math.round(number);
+
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private boolean isValidImageUrl(String url) {
+        try {
+            java.net.URI uri = java.net.URI.create(url);
+
+            String host = uri.getHost();
+
+            return "https".equalsIgnoreCase(uri.getScheme())
+                    && host != null
+                    && (host.equals("fatsecret.com")
+                    || host.endsWith(".fatsecret.com")
+                    || host.equals("ftscrt.com")
+                    || host.endsWith(".ftscrt.com"));
+
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    // Add match scores and explanations to recommended foods.
+    public List<Recommendation> getRecommendationDetails(
+            int remainingCalories,
+            int remainingProtein) {
 
         List<Food> recommendedFoods = getRecommendations(
-                remainingCalories, remainingProtein);
+                remainingCalories,
+                remainingProtein
+        );
 
         List<Recommendation> details = new ArrayList<>();
 
         for (Food food : recommendedFoods) {
+
             double score = calculateScore(
-                    food, remainingCalories, remainingProtein);
+                    food,
+                    remainingCalories,
+                    remainingProtein
+            );
 
             int matchScore = (int) Math.round(score * 100);
             matchScore = Math.max(0, Math.min(100, matchScore));
 
             String reason = getRecommendationReason(
-                    food, remainingProtein);
+                    food,
+                    remainingProtein
+            );
 
             details.add(new Recommendation(food, matchScore, reason));
         }
@@ -81,9 +224,11 @@ public class FoodRecommendationService {
         return details;
     }
 
-    // Calculate how well a food matches the user's remaining goals
-    private double calculateScore(Food food, int remainingCalories,
-                                  int remainingProtein) {
+    // Calculate how well a food matches the user's remaining goals.
+    private double calculateScore(
+            Food food,
+            int remainingCalories,
+            int remainingProtein) {
 
         double calorieScore = 1.0 -
                 Math.abs(remainingCalories - food.calories())
@@ -92,18 +237,21 @@ public class FoodRecommendationService {
         double proteinScore;
 
         if (remainingProtein > 0) {
-            proteinScore = Math.min(food.protein(), remainingProtein)
-                    / (double) remainingProtein;
+            proteinScore = Math.min(
+                    food.protein(),
+                    remainingProtein
+            ) / (double) remainingProtein;
         } else {
             proteinScore = 0;
         }
 
-        // Calories have 40% weight, protein has 60%
         return 0.4 * calorieScore + 0.6 * proteinScore;
     }
 
-    //Explain why th food was recommended
-    private String getRecommendationReason(Food food, int remainingProtein) {
+    // Explain why a food was recommended.
+    private String getRecommendationReason(
+            Food food,
+            int remainingProtein) {
 
         if (remainingProtein <= 0) {
             return "Fits your remaining calorie budget.";
