@@ -1,25 +1,28 @@
-
 package com.group19.calorietrack.controller;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.security.core.Authentication;
+import org.springframework.ui.Model;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
 import com.group19.calorietrack.messaging.MessageService;
 import com.group19.calorietrack.models.TrainerGoalRecommendation;
 import com.group19.calorietrack.repositories.MealRepository;
 import com.group19.calorietrack.repositories.TrainerGoalRecommendationRepository;
+import com.group19.calorietrack.services.AdminAccountManagementService;
 import com.group19.calorietrack.services.TrainerGoalRecommendationService;
 import com.group19.calorietrack.user.AppUser;
 import com.group19.calorietrack.user.UserRepository;
@@ -76,7 +79,7 @@ class RoleDashboardControllerTest {
                 any(TrainerGoalRecommendation.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        // Iteration 3: Include MessageService for automatic notifications.
+        // Iteration 3 recommendation service, including messaging.
         TrainerGoalRecommendationService recommendationService =
                 new TrainerGoalRecommendationService(
                         recommendationRepository,
@@ -84,11 +87,16 @@ class RoleDashboardControllerTest {
                         messageService
                 );
 
+        // Admin account management dependency.
+        AdminAccountManagementService accountManagementService =
+                new AdminAccountManagementService(userRepository);
+
         controller = new RoleDashboardController(
                 userRepository,
                 mealRepository,
                 messageService,
-                recommendationService
+                recommendationService,
+                accountManagementService
         );
     }
 
@@ -166,5 +174,53 @@ class RoleDashboardControllerTest {
 
         verify(recommendationRepository, never())
                 .save(any(TrainerGoalRecommendation.class));
+    }
+
+    @Test
+    void testCannotAssignUserToInactiveTrainer() {
+
+        when(trainer.isEnabled()).thenReturn(false);
+
+        when(userRepository.findById(10L))
+                .thenReturn(Optional.of(trainer));
+
+        RedirectAttributesModelMap redirectAttributes =
+                new RedirectAttributesModelMap();
+
+        String result = controller.assignTrainer(
+                USER_ID,
+                10L,
+                redirectAttributes
+        );
+
+        assertEquals("redirect:/admin/dashboard", result);
+
+        assertEquals(
+                "Cannot assign users to an inactive trainer.",
+                redirectAttributes.getFlashAttributes()
+                        .get("errorMessage")
+        );
+
+        verify(userRepository, never()).save(user);
+    }
+
+    @Test
+    void testAdminDashboardLoadsOnlyActiveTrainers() {
+
+        Model model = mock(Model.class);
+
+        when(userRepository.findByRoleAndEnabled(
+                UserRole.TRAINER, true))
+                .thenReturn(List.of(trainer));
+
+        controller.adminDashboard(model);
+
+        verify(userRepository).findByRoleAndEnabled(
+                UserRole.TRAINER, true
+        );
+
+        verify(model).addAttribute(
+                "trainers", List.of(trainer)
+        );
     }
 }
