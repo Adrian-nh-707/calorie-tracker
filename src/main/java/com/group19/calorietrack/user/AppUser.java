@@ -4,13 +4,13 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "app_users")
@@ -42,6 +42,12 @@ public class AppUser {
 
     @Column(nullable = false, columnDefinition = "boolean default true")
     private boolean enabled = true;
+
+    @Column(name = "daily_calorie_goal")
+    private Integer dailyCalorieGoal;
+
+    @Column(name = "daily_protein_goal")
+    private Integer dailyProteinGoal;
 
     public AppUser() {
     }
@@ -104,5 +110,21 @@ public class AppUser {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public Integer getDailyCalorieGoal() {
+        return dailyCalorieGoal;
+    }
+
+    public void setDailyCalorieGoal(Integer dailyCalorieGoal) {
+        this.dailyCalorieGoal = dailyCalorieGoal;
+    }
+
+    public Integer getDailyProteinGoal() {
+        return dailyProteinGoal;
+    }
+
+    public void setDailyProteinGoal(Integer dailyProteinGoal) {
+        this.dailyProteinGoal = dailyProteinGoal;
     }
 }

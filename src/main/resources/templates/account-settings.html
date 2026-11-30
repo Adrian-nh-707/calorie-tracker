@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 
@@ -5,43 +6,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Account Settings | Calorie Tracker</title>
+    <title>Account Settings | MealMargin</title>
 
     <link rel="stylesheet" th:href="@{/css/dashboard.css}">
     <link rel="stylesheet" th:href="@{/css/navigation.css}">
     <link rel="stylesheet" th:href="@{/css/account-settings.css}">
+    <link rel="stylesheet" th:href="@{/css/account-pages.css}">
 </head>
 
 <body>
 
 <main class="dashboard">
 
-    <nav class="app-nav" aria-label="Main navigation">
-
-        <a class="app-brand" th:href="@{/home}">
-            Calorie Tracker
-        </a>
-
-        <div class="app-nav-links">
-
-            <a class="nav-link" th:href="@{/home}">
-                Dashboard
-            </a>
-
-            <a class="nav-link active"
-               th:href="@{/account/settings}"
-               aria-current="page">
-                Account Settings
-            </a>
-
-            <form th:action="@{/logout}" method="post">
-                <button class="nav-link" type="submit">
-                    Log Out
-                </button>
-            </form>
-
-        </div>
-    </nav>
+    <nav th:replace="~{fragments/navigation :: navigation('settings')}"></nav>
 
     <div class="page-header">
         <div>

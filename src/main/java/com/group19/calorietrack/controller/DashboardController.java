@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
@@ -72,9 +73,8 @@ public class DashboardController {
                 messageService.getUnreadCount(principal.getName())
             );
 
-        // Get calorie goal from session
-        Integer calorieGoal =
-            (Integer) session.getAttribute("calorieGoal");
+        // Use the authenticated user's persisted target (not a session-only goal).
+        Integer calorieGoal = user.getDailyCalorieGoal();
 
         if (calorieGoal == null) {
             calorieGoal = 2500;
@@ -102,7 +102,7 @@ public class DashboardController {
             fat += meal.getFat();
         }
 
-        int proteinGoal = 150;
+        int proteinGoal = user.getDailyProteinGoal() == null ? 150 : user.getDailyProteinGoal();
 
         double caloriesRemaining =
             calorieGoal - caloriesConsumed;
@@ -151,13 +151,63 @@ public class DashboardController {
         return "dashboard";
     }
 
+    @GetMapping("/dashboard/day/{date}")
+    public String showDayDetail(
+            Model model,
+            HttpSession session,
+            Principal principal,
+            @PathVariable("date") java.time.LocalDate date) {
+
+        if (principal == null) {
+            throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Please log in."
+            );
+        }
+
+        // Get logged-in user
+        AppUser user = userRepository
+            .findByEmail(principal.getName())
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "User not found."
+            ));
+
+        // Use the authenticated user's persisted target (not a session-only goal).
+        Integer calorieGoal = user.getDailyCalorieGoal();
+
+        if (calorieGoal == null) {
+            calorieGoal = 2500;
+        }
+
+        // Get day details using the service
+        var dayDetails = weeklyNutritionService.getDayDetails(
+            user.getId(),
+            date,
+            calorieGoal
+        );
+
+        model.addAttribute("dayDetails", dayDetails);
+        model.addAttribute("calorieGoal", calorieGoal);
+        model.addAttribute("unreadCount",
+            messageService.getUnreadCount(principal.getName()));
+
+        return "day-detail";
+    }
+
     @PostMapping("/dashboard/goal")
     public String updateGoal(
             @RequestParam("calorieGoal") int calorieGoal,
-            HttpSession session) {
+            Principal principal) {
 
+        if (principal == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please log in.");
+        }
+        AppUser user = userRepository.findByEmail(principal.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found."));
         if (calorieGoal >= 1 && calorieGoal <= 10000) {
-            session.setAttribute("calorieGoal", calorieGoal);
+            user.setDailyCalorieGoal(calorieGoal);
+            userRepository.save(user);
         }
 
         return "redirect:/dashboard";
