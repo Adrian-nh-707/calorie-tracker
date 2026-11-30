@@ -186,6 +186,14 @@ button:hover {
     border: 1px solid lightgray;
 }
 
+.recommendation-image {
+    width: 100%;
+    height: 160px;
+    object-fit: cover;
+    border-radius: 6px;
+    margin-bottom: 12px;
+}
+
 .recommendation-header {
     display: flex;
     justify-content: space-between;
